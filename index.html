@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FL Studio - Louisiana Rap Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --fl-bg: #1e2124;
+            --fl-panel: #292c31;
+            --fl-step-light: #4c5159;
+            --fl-step-dark: #3a3f46;
+            --fl-active: #ff8a00;
+            --fl-piano: #8de3ff;
+            --fl-knob: #a1a1a1;
+        }
+
+        body {
+            background-color: #141619;
+            color: #d1d1d1;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .lcd-display {
+            background: #000;
+            color: var(--fl-active);
+            font-family: monospace;
+            padding: 2px 10px;
+            border: 1px solid #444;
+            box-shadow: inset 0 0 5px rgba(255,138,0,0.2);
+        }
+
+        .channel-rack {
+            background: var(--fl-panel);
+            border: 1px solid #111;
+        }
+
+        .step {
+            width: 18px;
+            height: 16px;
+            border-radius: 2px;
+            cursor: pointer;
+            margin: 1px;
+            transition: background 0.05s;
+        }
+
+        .step-light { background: var(--fl-step-light); border-bottom: 2px solid #333; }
+        .step-dark { background: var(--fl-step-dark); border-bottom: 2px solid #222; }
+        .step.active { 
+            background: var(--fl-active) !important; 
+            border-bottom: 2px solid #b36100 !important;
+            box-shadow: 0 0 8px rgba(255,138,0,0.6);
+        }
+
+        .step.playing { filter: brightness(1.7); transform: scaleY(1.1); }
+
+        .mixer-track {
+            width: 50px;
+            background: #23262b;
+            border-right: 1px solid #111;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 5px 0;
+            flex-shrink: 0;
+        }
+
+        .meter {
+            width: 6px;
+            height: 100px;
+            background: #000;
+            position: relative;
+            overflow: hidden;
+            border-radius: 1px;
+        }
+
+        .meter-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(to top, #0f0, #ff0, #f00);
+            transition: height 0.05s linear;
+        }
+
+        .fx-slot {
+            background: #2a2d33;
+            border: 1px solid #111;
+            padding: 6px;
+            margin-bottom: 4px;
+            border-radius: 3px;
+            font-size: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: #111;
+            border-radius: 2px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: var(--fl-active);
+            margin-top: -4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- Toolbar -->
+    <div class="h-12 bg-[#33373d] border-b border-black flex items-center px-4 gap-6 flex-shrink-0 shadow-lg z-10">
+        <div class="flex items-center gap-2">
+            <div class="text-orange-500 font-black italic text-lg tracking-tighter">FL STUDIO</div>
+            <div class="text-[10px] bg-zinc-800 px-1 text-zinc-400 rounded">LA RAP</div>
+        </div>
+        
+        <div class="flex gap-1">
+            <button id="playBtn" class="bg-zinc-800 hover:bg-zinc-700 w-10 h-8 flex items-center justify-center rounded text-green-500 border border-black shadow">▶</button>
+            <button id="stopBtn" class="bg-zinc-800 hover:bg-zinc-700 w-10 h-8 flex items-center justify-center rounded text-red-500 border border-black shadow">■</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span class="text-[9px] text-zinc-500 uppercase font-bold">Tempo</span>
+            <input type="number" id="bpmInput" value="165" class="lcd-display w-16 text-center outline-none">
+        </div>
+
+        <div class="flex items-center gap-4 border-l border-zinc-600 pl-4">
+            <div class="flex flex-col">
+                <span class="text-[8px] text-zinc-500 uppercase">Swing</span>
+                <input type="range" id="swingInput" min="0" max="50" value="15" class="w-20">
+            </div>
+            <button id="clearBtn" class="bg-zinc-800 hover:bg-red-900 px-3 py-1 rounded text-[10px] font-bold text-zinc-300 border border-black">CLEAR</button>
+        </div>
+
+        <div class="ml-auto text-[10px] text-zinc-500 uppercase tracking-widest font-bold">BR_Aggressive_Bounce.flp</div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex p-2 gap-2 overflow-hidden bg-[#1a1c1f]">
+        
+        <!-- Expanded Channel Rack -->
+        <div class="channel-rack w-[780px] flex flex-col rounded shadow-2xl">
+            <div class="h-8 bg-[#3b3e46] flex items-center justify-between px-3 border-b border-black">
+                <span class="text-[11px] font-bold text-zinc-300 uppercase">Channel Rack - Louisiana Expansion</span>
+                <span class="text-[9px] text-zinc-500">Baton Rouge x New Orleans</span>
+            </div>
+            <div id="channelsContainer" class="flex-1 overflow-y-auto p-3 bg-[#24272c]">
+                <!-- 16 Channels -->
+            </div>
+        </div>
+
+        <!-- Mixer & Master FX -->
+        <div class="flex-1 flex flex-col gap-2">
+            <div class="h-1/2 bg-[#1e2024] border border-black rounded flex flex-col shadow-inner">
+                <div class="h-7 bg-[#3b3e46] flex items-center px-2 border-b border-black text-[10px] font-bold">Mixer - Street Master</div>
+                <div id="mixerContainer" class="flex-1 flex overflow-x-auto p-1 bg-[#16181b]">
+                </div>
+            </div>
+            
+            <div class="h-1/2 bg-[#292c31] border border-black rounded flex flex-col">
+                <div class="h-7 bg-[#3b3e46] flex items-center px-2 border-b border-black text-[10px] font-bold text-orange-400">Master Effects Rack</div>
+                <div class="p-3 flex flex-col gap-2 overflow-y-auto">
+                    <div class="fx-slot">
+                        <div class="flex justify-between items-center">
+                            <span class="text-zinc-100 font-bold uppercase text-[9px]">Fruity Soft Clipper</span>
+                            <span class="text-green-500 text-[9px]">ACTIVE</span>
+                        </div>
+                        <div class="h-1 w-full bg-zinc-800 rounded overflow-hidden">
+                            <div class="h-full bg-orange-500 w-[90%]"></div>
+                        </div>
+                    </div>
+                    <div class="fx-slot">
+                        <div class="flex justify-between items-center">
+                            <span class="text-zinc-100 font-bold uppercase text-[9px]">Gross Beat (Half-speed)</span>
+                            <input type="checkbox" id="halfSpeed" class="accent-orange-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.8;
+        
+        // Soft Clipper Simulation
+        const clipper = audioCtx.createWaveShaper();
+        const curve = new Float32Array(44100);
+        for (let i = 0; i < 44100; i++) {
+            let x = (i * 2) / 44100 - 1;
+            curve[i] = Math.tanh(x * 2.5); // Aggressive clipping for that LA sound
+        }
+        clipper.curve = curve;
+        masterGain.connect(clipper).connect(audioCtx.destination);
+
+        const instruments = [
+            { name: '808 - MURDER', type: 'sub', color: '#ff0000', vol: 1.0, pitch: 35 },
+            { name: '808 - DISTORT', type: 'sub', color: '#ff4d00', vol: 0.9, pitch: 42 },
+            { name: 'KICK - PUNCH', type: 'drum', color: '#ff7700', vol: 1.0 },
+            { name: 'SNARE - BR', type: 'drum', color: '#ffff00', vol: 0.8 },
+            { name: 'CLAP - BOUNCE', type: 'drum', color: '#ffff00', vol: 0.9 },
+            { name: 'HI-HAT - ROLLS', type: 'hat', color: '#00ff00', vol: 0.6 },
+            { name: 'HI-HAT - OPEN', type: 'hat', color: '#00cc00', vol: 0.5 },
+            { name: 'COWBELL', type: 'perc', color: '#00ffff', vol: 0.6, pitch: 600 },
+            { name: 'RIMSHOT', type: 'perc', color: '#0099ff', vol: 0.6 },
+            { name: 'CHURCH BELL', type: 'synth', color: '#ff00ff', vol: 0.7, pitch: 440 },
+            { name: 'DARK PIANO', type: 'synth', color: '#9d00ff', vol: 0.6, pitch: 220 },
+            { name: 'GOTHIC CHOIR', type: 'synth', color: '#5500ff', vol: 0.4, pitch: 330 },
+            { name: 'LEAD - GLIDE', type: 'synth', color: '#ff0077', vol: 0.5, pitch: 660 },
+            { name: 'STRING - STAB', type: 'synth', color: '#ffffff', vol: 0.7, pitch: 880 },
+            { name: 'VOX - "AY"', type: 'vox', color: '#888888', vol: 0.8 },
+            { name: 'VOX - "YO"', type: 'vox', color: '#666666', vol: 0.8 }
+        ];
+
+        let stepData = instruments.map(() => Array(32).fill(false));
+        let isPlaying = false;
+        let currentStep = 0;
+        let nextNoteTime = 0;
+        let bpm = 165;
+        let swing = 0.15;
+
+        const container = document.getElementById('channelsContainer');
+        const mixer = document.getElementById('mixerContainer');
+
+        instruments.forEach((inst, idx) => {
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-2 mb-1 group";
+            
+            let stepsHtml = '';
+            for(let i=0; i<32; i++) {
+                const isDark = Math.floor(i / 4) % 2 === 1;
+                stepsHtml += `<div class="step ${isDark ? 'step-dark' : 'step-light'}" data-inst="${idx}" data-step="${i}"></div>`;
+            }
+
+            row.innerHTML = `
+                <div class="flex items-center gap-1 w-[140px] shrink-0">
+                    <div class="w-3 h-3 rounded-sm border border-black shadow" style="background: ${inst.color}"></div>
+                    <div class="text-[9px] font-bold text-zinc-400 group-hover:text-white uppercase truncate">${inst.name}</div>
+                </div>
+                <div class="flex gap-[1px]">${stepsHtml}</div>
+            `;
+            container.appendChild(row);
+
+            const strip = document.createElement('div');
+            strip.className = 'mixer-track';
+            strip.innerHTML = `
+                <div class="meter"><div class="meter-fill" id="meter-${idx}"></div></div>
+                <div class="text-[7px] mt-1 font-mono text-zinc-600">${idx+1}</div>
+            `;
+            mixer.appendChild(strip);
+        });
+
+        container.addEventListener('mousedown', (e) => {
+            if(e.target.classList.contains('step')) {
+                const i = e.target.dataset.inst;
+                const s = e.target.dataset.step;
+                stepData[i][s] = !stepData[i][s];
+                e.target.classList.toggle('active');
+                if(stepData[i][s]) playSound(i, audioCtx.currentTime);
+            }
+        });
+
+        document.getElementById('playBtn').onclick = () => {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if(!isPlaying) { isPlaying = true; currentStep = 0; nextNoteTime = audioCtx.currentTime; scheduler(); }
+        };
+        document.getElementById('stopBtn').onclick = () => isPlaying = false;
+        document.getElementById('clearBtn').onclick = () => {
+            stepData.forEach(r => r.fill(false));
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+        };
+        document.getElementById('swingInput').oninput = (e) => swing = e.target.value / 100;
+        document.getElementById('bpmInput').onchange = (e) => bpm = Math.max(80, Math.min(220, e.target.value));
+
+        function playSound(idx, time) {
+            const inst = instruments[idx];
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(inst.vol, time);
+            
+            const meter = document.getElementById(`meter-${idx}`);
+            setTimeout(() => {
+                meter.style.height = '80%';
+                setTimeout(() => meter.style.height = '0%', 150);
+            }, (time - audioCtx.currentTime) * 1000);
+
+            if(inst.type === 'sub') {
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(inst.pitch, time);
+                osc.frequency.exponentialRampToValueAtTime(inst.pitch * 0.5, time + 0.4);
+                
+                const distortion = audioCtx.createWaveShaper();
+                distortion.curve = curve; // Reuse clipper curve for grit
+
+                g.gain.setValueAtTime(0, time);
+                g.gain.linearRampToValueAtTime(inst.vol, time + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.001, time + 0.8);
+                
+                osc.connect(distortion).connect(g).connect(masterGain);
+                osc.start(time); osc.stop(time + 0.8);
+            } 
+            else if(inst.type === 'drum' || inst.type === 'perc') {
+                const osc = audioCtx.createOscillator();
+                if(inst.name.includes('KICK')) {
+                    osc.frequency.setValueAtTime(120, time);
+                    osc.frequency.exponentialRampToValueAtTime(45, time + 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
+                    osc.connect(g).connect(masterGain);
+                    osc.start(time); osc.stop(time + 0.3);
+                } else {
+                    const noise = audioCtx.createBufferSource();
+                    const b = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate);
+                    const d = b.getChannelData(0);
+                    for(let i=0; i<d.length; i++) d[i] = Math.random() * 2 - 1;
+                    noise.buffer = b;
+                    
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = inst.name.includes('SNARE') ? 'bandpass' : 'highpass';
+                    filter.frequency.value = 1000;
+                    
+                    noise.connect(filter).connect(g).connect(masterGain);
+                    g.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+                    noise.start(time);
+                }
+            }
+            else if(inst.type === 'hat') {
+                const noise = audioCtx.createBufferSource();
+                const b = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.05, audioCtx.sampleRate);
+                const d = b.getChannelData(0);
+                for(let i=0; i<d.length; i++) d[i] = Math.random() * 2 - 1;
+                noise.buffer = b;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 7000;
+                noise.connect(filter).connect(g).connect(masterGain);
+                g.gain.exponentialRampToValueAtTime(0.001, time + (inst.name.includes('OPEN') ? 0.3 : 0.05));
+                noise.start(time);
+            }
+            else if(inst.type === 'synth') {
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(inst.pitch, time);
+                
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, time);
+                
+                g.gain.setValueAtTime(0, time);
+                g.gain.linearRampToValueAtTime(inst.vol, time + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.001, time + 0.5);
+                
+                osc.connect(filter).connect(g).connect(masterGain);
+                osc.start(time); osc.stop(time + 0.5);
+            }
+            else if(inst.type === 'vox') {
+                const osc = audioCtx.createOscillator();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(200, time);
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1000;
+                g.gain.exponentialRampToValueAtTime(0.001, time + 0.1);
+                osc.connect(filter).connect(g).connect(masterGain);
+                osc.start(time); osc.stop(time + 0.1);
+            }
+        }
+
+        function scheduler() {
+            while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                const baseStepLen = 60.0 / bpm / 4.0;
+                // Apply swing to even steps
+                const isEven = currentStep % 2 === 1;
+                const currentStepLen = isEven ? baseStepLen * (1 + swing) : baseStepLen * (1 - swing);
+                
+                document.querySelectorAll('.step.playing').forEach(s => s.classList.remove('playing'));
+                document.querySelectorAll(`[data-step="${currentStep}"]`).forEach(s => s.classList.add('playing'));
+
+                stepData.forEach((row, i) => {
+                    if (row[currentStep]) playSound(i, nextNoteTime);
+                });
+
+                nextNoteTime += baseStepLen; // Keep the grid timing consistent but the audio can swing
+                currentStep = (currentStep + 1) % 32;
+            }
+            if(isPlaying) requestAnimationFrame(scheduler);
+        }
+
+    </script>
+</body>
+</html>
